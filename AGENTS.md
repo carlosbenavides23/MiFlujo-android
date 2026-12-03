@@ -21,7 +21,9 @@ Principio del producto:
 - Registrar, editar y eliminar ingresos/egresos; mostrar resumen e historial mensual.
 - C$ y US$ permanecen **separados**, sin conversión ni saldo combinado.
 - El dinero se almacena como `Long` en unidades menores; **nunca** `Float` ni `Double` para importes.
-- Montos positivos; tipo, moneda y fecha válidos. En egresos la categoría es obligatoria; en costos fijos también la subcategoría (agua, luz o internet).
+- Montos positivos; tipo, moneda y fecha válidos.
+- **Producción (formulario heredado):** en egresos la categoría es obligatoria; en costos fijos también la subcategoría (agua, luz o internet).
+- **`catalogPreview` (variante experimental):** Quick Entry permite ingresos y egresos sin categoría. Esta regla no cambia la de producción. Ver [catálogo de categorías](docs/customizable-categories.md).
 - Detalle recomendado, no obligatorio.
 - Reportes mensuales se calculan desde movimientos persistidos. El PDF es para lectura; **no** reemplaza al backup JSON.
 - Backup JSON v2 conserva UUID; la importación admite v1 y v2 según reglas vigentes. Restaurar valida primero, pide confirmación y reemplaza movimientos localmente de forma transaccional.
