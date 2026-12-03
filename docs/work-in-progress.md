@@ -1,4 +1,48 @@
-# Trabajo en curso: `ux/quick-entry`
+# Trabajo en curso: `ux/quick-entry-polish`
+
+## Cierre del pulido visual y UX — 2 de diciembre de 2026
+
+- Sesión finalizada por el usuario; cambios de Quick Entry preparados para commit
+  y push en `ux/quick-entry-polish`. No se autorizaron merge, PR ni release.
+- Formulario sin título «Registro con cápsulas». Fecha y categoría se integran
+  en una franja tonal; el control vacío muestra **Categoría**, el selector conserva
+  **Sin categoría** y un UUID sin metadatos conserva **Categoría seleccionada**.
+- **Agregar otro** tiene relleno tonal secundario y **Confirmar** conserva su
+  jerarquía primaria. Ambos son píldoras de altura visual mínima de 44 dp,
+  con áreas táctiles mínimas de 48 dp y crecimiento según la fuente del sistema.
+- Tarjetas compactas: importe `titleMedium`, detalle opcional `bodySmall` hasta
+  dos líneas y categoría secundaria con icono de 14 dp, sin fondo independiente.
+  Reutilizan iconos y colores personalizados del catálogo. Sin categoría se omiten
+  icono y texto. La fecha solo aparece cuando no es hoy, como `dd/MM/yy`, a la
+  izquierda junto a la categoría; **·** se muestra solo si ambas están presentes.
+  Sin información adicional quedan monto y acciones centrados verticalmente.
+- Lápiz y papelera de contorno de 20 dp, neutros, con áreas táctiles de 48 dp.
+  La papelera abre la confirmación existente; nunca elimina con una sola pulsación.
+  La etiqueta **Edición** aparece únicamente en el borde superior derecho de la
+  tarjeta seleccionada, sin aportar altura ni modificar la distribución de la cola.
+  El formulario queda estático y sin indicador textual de edición.
+- Microinteracción de edición limitada al lápiz y borde: contracción del icono
+  a 86 % en 50 ms, recuperación elástica y transición del contorno de 220 ms.
+  Se conservaron los hápticos y se añadieron respuestas discretas al aplicar y
+  cancelar. Las propuestas de transformación y transición del formulario se retiraron.
+- Al confirmar eliminación, el estado funcional se actualiza inmediatamente.
+  Una copia visual no interactiva se disuelve de derecha a izquierda durante
+  330 ms; el espacio se contrae suavemente desde el 28 % del recorrido.
+  Sin partículas. Las copias se retiran en `finally`, incluso fuera de pantalla;
+  cerrar cancela las coroutines. Las animaciones respetan la escala del sistema.
+  La transferencia de **Agregar otro** conserva su infraestructura y usa los iconos
+  de categoría de las tarjetas.
+- **Descartar y salir** utiliza `colorScheme.error`; **Continuar** conserva su color.
+  Persistencia, validaciones, identidad, borrador suspendido y reconciliación conservados.
+- Última compilación solicitada: `./gradlew --offline :app:assembleCatalogPreview`,
+  **BUILD SUCCESSFUL**. Instalación en POCO X7 Pro mediante `adb install -r`:
+  **Success**, sin desinstalar ni borrar datos; actividad abierta con ADB.
+  No se ejecutaron pruebas, auditorías ni QA durante esta sesión. La evaluación
+  visual y ergonómica corresponde al usuario. No se añadieron compilaciones al cierre.
+- El cambio local preexistente de `app/build.gradle.kts` para la variante de
+  rendimiento queda fuera del commit y se conserva en el árbol de trabajo.
+
+## Antecedentes de preparación y evolución
 
 ## Objetivo
 

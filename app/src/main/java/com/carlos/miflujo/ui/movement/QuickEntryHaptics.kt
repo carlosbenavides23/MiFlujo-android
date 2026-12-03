@@ -11,6 +11,8 @@ internal class QuickEntryHaptics(private val feedback: HapticFeedback) {
             Action.ToggleType -> HapticFeedbackType.VirtualKey
             Action.ToggleCurrency -> HapticFeedbackType.SegmentFrequentTick
             Action.Added -> HapticFeedbackType.Confirm
+            Action.EditApplied -> HapticFeedbackType.SegmentTick
+            Action.EditCancelled -> HapticFeedbackType.SegmentFrequentTick
             Action.EditStarted -> HapticFeedbackType.SegmentTick
             Action.Deleted -> HapticFeedbackType.SegmentFrequentTick
             // Older Core compatibility falls back to LONG_PRESS; avoid that longer effect.
@@ -23,5 +25,5 @@ internal class QuickEntryHaptics(private val feedback: HapticFeedback) {
         feedback.performHapticFeedback(effect)
     }
 
-    enum class Action { ToggleType, ToggleCurrency, Added, EditStarted, Deleted, ValidationRejected }
+    enum class Action { ToggleType, ToggleCurrency, Added, EditStarted, EditApplied, EditCancelled, Deleted, ValidationRejected }
 }

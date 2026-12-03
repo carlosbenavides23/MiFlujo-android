@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -32,6 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
@@ -50,8 +53,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Category
@@ -80,6 +83,8 @@ import com.carlos.miflujo.ui.theme.financeNegativeColor
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.LinearEasing
 
 internal class QuickEntryCatalog(
     val initialDraft: QuickEntryDraft?,
@@ -183,6 +188,13 @@ internal fun QuickEntryDialog(
     val hapticFeedback = LocalHapticFeedback.current
     val haptics = remember(hapticFeedback) { QuickEntryHaptics(hapticFeedback) }
     val pending = state.pending
+    val dissolutionScope = rememberCoroutineScope()
+    val dissolutions = remember { mutableStateMapOf<String, PendingDissolution>() }
+    var visualOrder by remember { mutableStateOf(emptyList<String>()) }
+    val visualById = pending.associateBy { it.id } + dissolutions.mapValues { it.value.entry }
+    val visualEntries = (visualOrder.mapNotNull { visualById[it] } +
+        pending.filter { it.id !in visualOrder })
+
     val editing = state.editingId
     val categoryMenu = remember { SelectorMenuState() }
     val subcategoryMenu = remember { SelectorMenuState() }
@@ -205,7 +217,7 @@ internal fun QuickEntryDialog(
             val motionDisabled = coroutineContext[MotionDurationScale]?.scaleFactor == 0f
             progress.snapTo(0f)
             // Reveal an appended destination without changing the data or snapping the scroll.
-            val index = state.pending.indexOfFirst { it.id == flight.entry.id }
+            val index = visualEntries.indexOfFirst { it.id == flight.entry.id }
             if (index < 0) return@LaunchedEffect
             val laidOut = withTimeoutOrNull(700) {
                 snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > index }
@@ -269,33 +281,54 @@ internal fun QuickEntryDialog(
                 .padding(12.dp), shape = RoundedCornerShape(28.dp)) {
             Box(Modifier.fillMaxWidth().onGloballyPositioned { transferHost = it }) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (editingStored) "Editar movimiento" else "Registro con cápsulas", style = MaterialTheme.typography.titleLarge)
+                if (editingStored) Text("Editar movimiento", style = MaterialTheme.typography.titleLarge)
                 if (catalog == null) Text("Demostración: nada se guarda. Use datos ficticios.", style = MaterialTheme.typography.bodySmall)
                 if (debuggable && showMorphInspector) CurrencyMorphInspector(onClose = { showMorphInspector = false })
-                if (pending.isNotEmpty()) LazyColumn(
+                if (visualEntries.isNotEmpty()) LazyColumn(
                     // Measure the fixed controls first. A short queue can return any unused height.
                     modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
                 ) {
-                    items(pending, key = { it.id }) { entry ->
+                    items(visualEntries, key = { it.id }) { entry ->
                         val draft = entry.draft
                         val isEditing = editing == entry.id
+                        val pencilScale = remember(entry.id) { Animatable(1f) }
+                        LaunchedEffect(isEditing) {
+                            if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
+                                pencilScale.snapTo(1f)
+                            } else {
+                                if (isEditing) pencilScale.animateTo(0.86f, tween(50))
+                                if (pencilScale.value != 1f) pencilScale.animateTo(
+                                    1f,
+                                    spring(dampingRatio = 0.58f, stiffness = 650f, visibilityThreshold = 0.001f),
+                                )
+                            }
+                        }
                         val editDescription = when {
                             isEditing -> "Movimiento en edición"
                             editing != null -> "Edición no disponible: guarde o cancele la edición actual"
                             else -> "Editar movimiento"
                         }
                         val borderColor by animateColorAsState(
-                            if (isEditing) colors.primary else colors.outlineVariant,
-                            tween(180), label = "pendingEditing",
+                            if (isEditing) colors.primary else colors.outlineVariant.copy(alpha = 0.55f),
+                            tween(220, easing = LinearOutSlowInEasing), label = "pendingEditing",
                         )
+                        DissolvingPendingCard(
+                            dissolution = dissolutions[entry.id],
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = null,
+                                placementSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                                fadeOutSpec = null,
+                            ),
+                        ) {
+                        Box(Modifier.fillMaxWidth()) {
                         Surface(
-                            shape = RoundedCornerShape(20.dp), color = colors.surfaceContainerHigh,
+                            shape = RoundedCornerShape(20.dp),
+                            color = colors.surfaceContainerLow,
                             contentColor = colors.onSurface,
                             border = BorderStroke(1.dp, borderColor),
                             modifier = Modifier.fillMaxWidth()
-                                .animateItem(fadeInSpec = null, placementSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow), fadeOutSpec = tween(150))
                                 .onGloballyPositioned {
                                     if (transferId == entry.id) {
                                         targetBounds = transferHost?.localBoundingBoxOf(it)
@@ -304,19 +337,60 @@ internal fun QuickEntryDialog(
                                 }
                                 .graphicsLayer { alpha = if (transferId == entry.id) 0f else 1f },
                         ) {
-                            PendingSummary(draft, catalogLabel = catalog?.categoryLabel?.invoke(draft.catalogCategoryUuid)) {
+                            PendingSummary(
+                                draft, catalogLabel = catalog?.categoryLabel?.invoke(draft.catalogCategoryUuid),
+                                categoryIcon = catalog?.categoryIcon,
+                            ) {
                                 IconButton(onClick = editableAction {
                                     val previousId = state.editingId
                                     state = state.edit(entry.id)
-                                    if (previousId == null && state.editingId == entry.id) haptics.perform(QuickEntryHaptics.Action.EditStarted)
-                                }, enabled = editing == null && !saving, modifier = Modifier.size(PendingActionSize)) {
-                                    Icon(Icons.Default.Edit, contentDescription = editDescription)
+                                    if (previousId == null && state.editingId == entry.id) {
+                                        haptics.perform(QuickEntryHaptics.Action.EditStarted)
+                                    }
+                                }, enabled = editing == null && !saving,
+                                    modifier = Modifier.size(PendingActionSize),
+                                    colors = IconButtonDefaults.iconButtonColors(contentColor = colors.onSurfaceVariant),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Edit, contentDescription = editDescription,
+                                        modifier = Modifier.size(20.dp).graphicsLayer {
+                                            scaleX = pencilScale.value
+                                            scaleY = pencilScale.value
+                                        },
+                                    )
                                 }
-                                PendingMenu(enabled = !saving, onDelete = { ifEditable { state = state.requestDelete(entry.id) } })
+                                IconButton(
+                                    onClick = editableAction { state = state.requestDelete(entry.id) },
+                                    enabled = !saving,
+                                    modifier = Modifier.size(PendingActionSize),
+                                    colors = IconButtonDefaults.iconButtonColors(contentColor = colors.onSurfaceVariant),
+                                ) {
+                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar movimiento", modifier = Modifier.size(20.dp))
+                                }
                             }
+                        }
+                if (isEditing) Surface(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 20.dp)
+                        .layout { measurable, constraints ->
+                            val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                            // Keep the badge in the action gutter, without adding row height.
+                            layout(label.width, 0) { label.placeRelative(0, 0) }
+                        },
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.primary,
+                    contentColor = colors.onPrimary,
+                ) {
+                    Text(
+                        "Edición",
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                        }
                         }
                     }
                 }
+                Box(Modifier.fillMaxWidth()) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = activeSurface,
@@ -327,12 +401,10 @@ internal fun QuickEntryDialog(
                         }
                     },
                 ) {
-                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (editing != null) Text(
-                            "Editando movimiento",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.primary,
-                        )
+                    Column(
+                        Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             CompactEntryField(
                                 active.amount, { amount -> ifEditable { state = state.update(state.active.copy(amount = amount)) } },
@@ -373,51 +445,71 @@ internal fun QuickEntryDialog(
                                 selectionReset = draftRestorations,
                                 readOnly = saving,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                CapsuleMenuControl(
-                                    icon = Icons.Default.CalendarToday,
-                                    label = "Fecha",
-                                    text = if (active.date == LocalDate.now()) "Hoy" else active.date.formatVisibleDate(),
-                                    modifier = Modifier.weight(1f),
-                                    onClick = editableAction { choosingDate = true },
-                                )
-                                if (catalog != null) {
-                                    Box(Modifier.weight(1f).onGloballyPositioned { categoryMenu.anchor = it.boundsInWindow() }) {
-                                        val motion = rememberCategoryPickerMotion(categoryMenu.expanded)
-                                        CapsuleMenuControl(
-                                            label = "Categoría",
-                                            text = catalog.categoryLabel(active.catalogCategoryUuid),
-                                            modifier = Modifier.fillMaxWidth(),
-                                            onClick = editableAction { categoryMenu.expanded = !categoryMenu.expanded },
-                                            announceLabelOnly = true,
-                                            pressScale = true,
-                                        ) { iconModifier ->
-                                            catalog.categoryIcon(active.catalogCategoryUuid, iconModifier, activeSurface)
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = colors.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CapsuleMenuControl(
+                                        icon = Icons.Default.CalendarToday,
+                                        label = "Fecha",
+                                        text = if (active.date == LocalDate.now()) "Hoy" else active.date.formatVisibleDate(),
+                                        modifier = Modifier.weight(0.85f),
+                                        onClick = editableAction { choosingDate = true },
+                                    )
+                                    VerticalDivider(
+                                        modifier = Modifier.height(24.dp),
+                                        color = colors.outlineVariant,
+                                    )
+                                    if (catalog != null) {
+                                        Box(Modifier.weight(1.15f).onGloballyPositioned { categoryMenu.anchor = it.boundsInWindow() }) {
+                                            val motion = rememberCategoryPickerMotion(categoryMenu.expanded)
+                                            CapsuleMenuControl(
+                                                label = "Categoría",
+                                                text = if (active.catalogCategoryUuid == null) "Categoría" else catalog.categoryLabel(active.catalogCategoryUuid),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                onClick = editableAction { categoryMenu.expanded = !categoryMenu.expanded },
+                                                announceLabelOnly = true,
+                                                pressScale = true,
+                                                selected = active.catalogCategoryUuid != null,
+                                                expanded = categoryMenu.expanded,
+                                            ) { iconModifier ->
+                                                catalog.categoryIcon(
+                                                    active.catalogCategoryUuid, iconModifier,
+                                                    if (categoryMenu.expanded) colors.secondaryContainer else colors.surfaceContainerLow,
+                                                )
+                                            }
+                                            catalog.categoryPicker(
+                                                categoryMenu.expanded, motion, active.type, active.catalogCategoryUuid,
+                                                editableAction { categoryMenu.expanded = false },
+                                                { uuid -> ifEditable {
+                                                    selectCategory(uuid)
+                                                    categoryMenu.expanded = false
+                                                } },
+                                                editableAction {
+                                                    categoryMenu.expanded = false
+                                                    creatingCategory = true
+                                                },
+                                            )
                                         }
-                                        catalog.categoryPicker(
-                                            categoryMenu.expanded, motion, active.type, active.catalogCategoryUuid,
-                                            editableAction { categoryMenu.expanded = false },
-                                            { uuid -> ifEditable {
-                                                selectCategory(uuid)
-                                                categoryMenu.expanded = false
-                                            } },
-                                            editableAction {
-                                                categoryMenu.expanded = false
-                                                creatingCategory = true
-                                            },
-                                        )
+                                    } else if (active.type == MovementType.EXPENSE) {
+                                        CategoryMenu(active.category, categoryMenu, Modifier.weight(1f)) {
+                                            state = state.update(active.copy(category = it, subcategory = null))
+                                        }
+                                    } else {
+                                        Text("Ingreso general", modifier = Modifier.weight(1f).padding(12.dp), style = MaterialTheme.typography.bodySmall)
                                     }
-                                } else if (active.type == MovementType.EXPENSE) {
-                                    CategoryMenu(active.category, categoryMenu, Modifier.weight(1f)) {
-                                        state = state.update(active.copy(category = it, subcategory = null))
-                                    }
-                                } else {
-                                    Text("Ingreso general", modifier = Modifier.weight(1f).padding(12.dp), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                         if (catalog == null && active.type == MovementType.EXPENSE && active.category == MovementCategory.FIXED_COST) SubcategoryMenu(active.subcategory, subcategoryMenu) { state = state.update(active.copy(subcategory = it)) }
                     }
+                }
                 }
                 val message = if (phase.canLeave) {
                     "No se pudo verificar si se guardaron los movimientos. Podés retomar desde + Agregar."
@@ -445,7 +537,15 @@ internal fun QuickEntryDialog(
                             }
                         }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (saving) saveActionLabel else "Guardar cambios") }
                     } else if (editing == null) {
-                        OutlinedButton(enabled = !saving, onClick = editableAction {
+                        FilledTonalButton(
+                            enabled = !saving,
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colors.secondaryContainer,
+                                contentColor = colors.onSecondaryContainer,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            onClick = editableAction {
                             val before = state.pending.size
                             val previousMessage = state.message
                             state = state.add(validate, activeId)
@@ -458,15 +558,19 @@ internal fun QuickEntryDialog(
                             } else if (state.message != null && state.message != previousMessage) {
                                 haptics.perform(QuickEntryHaptics.Action.ValidationRejected)
                             }
-                        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Agregar otro") }
-                        Button(enabled = !saving, onClick = editableAction {
+                        }, modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 44.dp)) { Text("Agregar otro") }
+                        Button(
+                            enabled = !saving,
+                            shape = RoundedCornerShape(percent = 50),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            onClick = editableAction {
                             val previousMessage = state.message
                             val confirmed = if (catalog != null) state.confirmCatalog(validate) else state.confirm(validate)
                             if (catalog != null && confirmed.confirmedCount != null) {
                                 save()
                             } else state = confirmed
                             if (state.message != null && state.message != previousMessage) haptics.perform(QuickEntryHaptics.Action.ValidationRejected)
-                        }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (saving) saveActionLabel else "Confirmar") }
+                        }, modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 44.dp)) { Text(if (saving) saveActionLabel else "Confirmar") }
                     } else {
                         val editActionPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                         OutlinedButton(
@@ -474,6 +578,7 @@ internal fun QuickEntryDialog(
                                 if (state.editingId != null) {
                                     state = state.cancelEdit()
                                     draftRestorations++
+                                    haptics.perform(QuickEntryHaptics.Action.EditCancelled)
                                 }
                             },
                             modifier = Modifier.heightIn(min = 48.dp),
@@ -482,9 +587,12 @@ internal fun QuickEntryDialog(
                         Button(
                             onClick = editableAction {
                                 val previousMessage = state.message
-                                val wasEditing = state.editingId != null
+                                val editedId = state.editingId
                                 state = state.saveEdit(validate)
-                                if (wasEditing && state.editingId == null) draftRestorations++
+                                if (editedId != null && state.editingId == null) {
+                                    draftRestorations++
+                                    haptics.perform(QuickEntryHaptics.Action.EditApplied)
+                                }
                                 if (state.message != null && state.message != previousMessage) {
                                     haptics.perform(QuickEntryHaptics.Action.ValidationRejected)
                                 }
@@ -499,7 +607,7 @@ internal fun QuickEntryDialog(
             val target = targetBounds
             if (flight != null && target != null && transferReady) {
                 Box(Modifier.matchParentSize()) {
-                    TransferOverlay(flight, target, progress, activeSurface, catalog?.categoryLabel?.invoke(flight.entry.draft.catalogCategoryUuid))
+                    TransferOverlay(flight, target, progress, activeSurface, catalog?.categoryLabel?.invoke(flight.entry.draft.catalogCategoryUuid), catalog?.categoryIcon)
                 }
             }
             }
@@ -533,23 +641,37 @@ internal fun QuickEntryDialog(
                 }
             )
         },
-        confirmButton = { TextButton(onClick = editableAction(onClose)) { Text("Descartar y salir") } },
+        confirmButton = { TextButton(onClick = editableAction(onClose)) { Text("Descartar y salir", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = editableAction { state = state.copy(exitRequested = false) }) { Text("Continuar") } },
     )
     if (state.deleteRequestedId != null) AlertDialog(
         onDismissRequest = editableAction { state = state.copy(deleteRequestedId = null) },
         title = { Text("Eliminar movimiento provisional") }, text = { Text("Se quitará únicamente este movimiento de la cola. Si está en edición, también se descartarán sus cambios.") },
         confirmButton = { TextButton(onClick = editableAction {
-            val before = state.pending.size
+            val removed = state.pending.firstOrNull { it.id == state.deleteRequestedId }
             state = state.deleteRequested()
-            if (state.pending.size < before) haptics.perform(QuickEntryHaptics.Action.Deleted)
+            if (removed != null && state.pending.none { it.id == removed.id }) {
+                haptics.perform(QuickEntryHaptics.Action.Deleted)
+                if (dissolutionScope.coroutineContext[MotionDurationScale]?.scaleFactor != 0f) {
+                    val visual = PendingDissolution(removed)
+                    visualOrder = visualEntries.map { it.id }
+                    dissolutions[removed.id] = visual
+                    dissolutionScope.launch {
+                        try {
+                            visual.progress.animateTo(1f, tween(330, easing = LinearEasing))
+                        } finally {
+                            dissolutions.remove(removed.id)
+                        }
+                    }
+                }
+            }
         }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = editableAction { state = state.copy(deleteRequestedId = null) }) { Text("Cancelar") } },
     )
     if (state.confirmedCount != null) AlertDialog(
         onDismissRequest = { state = state.copy(confirmedCount = null) },
         title = { Text("Confirmación de demostración") }, text = { Text("Hay ${state.confirmedCount} movimiento(s) provisionales. No se guardó ningún movimiento. Al salir se descartarán.") },
-        confirmButton = { TextButton(onClick = onClose) { Text("Descartar y salir") } },
+        confirmButton = { TextButton(onClick = onClose) { Text("Descartar y salir", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { state = state.copy(confirmedCount = null) }) { Text("Seguir revisando") } },
     )
 }
@@ -610,7 +732,7 @@ private data class PendingTransfer(val entry: PendingEntry, val source: Rect)
 private val PendingActionSize = 48.dp
 
 @Composable
-private fun TransferOverlay(flight: PendingTransfer, target: Rect, progress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, sourceColor: androidx.compose.ui.graphics.Color, catalogLabel: String?) {
+private fun TransferOverlay(flight: PendingTransfer, target: Rect, progress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, sourceColor: androidx.compose.ui.graphics.Color, catalogLabel: String?, categoryIcon: (@Composable (String?, Modifier, Color) -> Unit)?) {
     val density = LocalDensity.current
     val draft = flight.entry.draft
     Surface(
@@ -627,41 +749,73 @@ private fun TransferOverlay(flight: PendingTransfer, target: Rect, progress: Ani
             }
             .clearAndSetSemantics { },
         shape = RoundedCornerShape(20.dp),
-        color = lerp(sourceColor, MaterialTheme.colorScheme.surfaceContainerHigh, progress.value.coerceIn(0f, 1f)),
+        color = lerp(sourceColor, MaterialTheme.colorScheme.surfaceContainerLow, progress.value.coerceIn(0f, 1f)),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        PendingSummary(draft, catalogLabel = catalogLabel) { Spacer(Modifier.size(width = PendingActionSize * 2, height = PendingActionSize)) }
+        PendingSummary(draft, catalogLabel = catalogLabel, categoryIcon = categoryIcon) { Spacer(Modifier.size(width = PendingActionSize * 2, height = PendingActionSize)) }
     }
 }
 
 @Composable
-private fun PendingSummary(draft: QuickEntryDraft, catalogLabel: String? = null, actions: @Composable RowScope.() -> Unit) {
+private fun PendingSummary(
+    draft: QuickEntryDraft,
+    catalogLabel: String? = null,
+    categoryIcon: (@Composable (String?, Modifier, Color) -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
     val amountColor = if (draft.type == MovementType.INCOME) financePositiveColor() else financeNegativeColor()
     val category = catalogLabel ?: listOf(categoryLabel(draft.category), subcategoryLabel(draft.subcategory))
-        .filter { it.isNotBlank() }.joinToString(" · ")
+        .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Sin categoría" }
+    val hasCategory = if (catalogLabel != null) draft.catalogCategoryUuid != null else draft.category != null
+    val showDate = draft.date != LocalDate.now()
+    val amountOnly = draft.detail.isBlank() && !hasCategory && !showDate
     Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth()
+            .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)
+            // Balance the existing asymmetric padding without changing card size or touch targets.
+            .then(if (amountOnly) Modifier.offset(y = 2.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 "${if (draft.type == MovementType.INCOME) "+" else "−"} ${if (draft.currency == Currency.CORDOBA) "C$" else "US$"} ${draft.amount}",
-                style = MaterialTheme.typography.titleMedium, color = amountColor,
+                style = MaterialTheme.typography.titleMedium,
+                color = amountColor,
             )
             if (draft.detail.isNotBlank()) Text(
-                draft.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3, overflow = TextOverflow.Ellipsis,
+                draft.detail,
+                modifier = Modifier.padding(end = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurface,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (category.isNotBlank()) Text(
-                    category, modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+            if (hasCategory || showDate) Row(
+                modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (hasCategory) {
+                    if (categoryIcon != null) {
+                        categoryIcon(draft.catalogCategoryUuid, Modifier.size(14.dp), colors.surfaceContainerLow)
+                    } else {
+                        Icon(Icons.Default.Category, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+                    }
+                    Text(
+                        category, modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (showDate) Text("·", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+                if (showDate) Text(
+                    draft.date.formatVisibleDate(),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                 )
-                Text(draft.date.formatVisibleDate(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        actions()
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
@@ -756,16 +910,6 @@ internal fun MovementSymbol(type: MovementType) {
     }
 }
 
-@Composable
-private fun PendingMenu(enabled: Boolean, onDelete: () -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.size(PendingActionSize)) { Icon(Icons.Default.MoreVert, contentDescription = "Opciones del movimiento") }
-        DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("Eliminar") }, onClick = { expanded = false; onDelete() })
-        }
-    }
-}
 
 private fun categoryLabel(value: MovementCategory?) = when (value) { MovementCategory.FIXED_COST -> "Costos fijos"; MovementCategory.MAINTENANCE -> "Mantenimiento"; MovementCategory.OTHER -> "Otros"; else -> "" }
 private fun subcategoryLabel(value: MovementSubcategory?) = when (value) { MovementSubcategory.WATER -> "Agua"; MovementSubcategory.ELECTRICITY -> "Luz"; MovementSubcategory.INTERNET -> "Internet"; null -> "" }
@@ -785,6 +929,8 @@ internal fun CapsuleMenuControl(
     onClick: () -> Unit,
     announceLabelOnly: Boolean = false,
     pressScale: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
     icon: @Composable (Modifier) -> Unit,
 ) {
     val interaction = if (pressScale) remember { MutableInteractionSource() } else null
@@ -811,26 +957,40 @@ internal fun CapsuleMenuControl(
         }
     } else Modifier
 
+    val colors = MaterialTheme.colorScheme
+    val controlSurface by animateColorAsState(
+        if (expanded) colors.secondaryContainer else Color.Transparent,
+        tween(140), label = "contextControlSurface",
+    )
+    val contentColor = if (expanded) colors.onSecondaryContainer else colors.onSurface
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(controlSurface)
             .clickable(role = Role.Button, interactionSource = interaction, onClick = onClick)
             .semantics { contentDescription = "$label: $text" }
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = 10.dp)
             .then(contentMotion),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon(Modifier.size(14.dp))
-        Spacer(Modifier.width(4.dp))
+        icon(Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             text,
             modifier = Modifier.weight(1f, fill = false).then(
                 if (announceLabelOnly) Modifier.clearAndSetSemantics {} else Modifier,
             ),
-            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = if (selected || expanded) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium,
+            color = contentColor,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.width(2.dp))
-        Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurface)
+        Icon(
+            Icons.Default.ExpandMore, contentDescription = null,
+            modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (expanded) 180f else 0f },
+            tint = contentColor.copy(alpha = 0.65f),
+        )
     }
 }
 
