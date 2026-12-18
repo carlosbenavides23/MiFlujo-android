@@ -238,6 +238,7 @@ El rediseño de captura rápida en cápsula de dos líneas se encuentra **en eva
 
 La documentación base se encuentra en `docs/`:
 
+- [Plan experimental aprobado](docs/experimental-plan.md) — categorías predeterminadas, comparaciones mensuales, metas y pagos recurrentes. [Seguimiento de implementación](docs/work-in-progress.md).
 - `docs/product-spec.md`
 - `docs/mvp-scope.md`
 - `docs/ui-design.md`
@@ -260,7 +261,6 @@ Ideas futuras, sujetas a feedback real del usuario y planificación técnica:
 - Mejoras posteriores de Cloud Sync, documentadas en `docs/firebase-cloud-sync-plan.md`.
 - Changelog visible dentro de Ajustes.
 - Acerca de MiFlujo.
-- Comparación entre meses.
 - Exportaciones editables futuras si aportan valor real.
 
 Estas ideas no deben agregarse sin issue, decisión documentada y validación de necesidad real.

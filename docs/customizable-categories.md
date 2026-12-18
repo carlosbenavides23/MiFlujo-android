@@ -1,5 +1,10 @@
 # Base de categorías personalizables
 
+Este documento registra la evolución del catálogo. Para la próxima etapa, aplicar el
+[plan aprobado de categorías predeterminadas](experimental-plan.md#categorías-predeterminadas).
+La disponibilidad de categorías heredadas descrita en las iteraciones anteriores refleja
+el comportamiento previo a esa etapa.
+
 ## Estado y límite de esta entrega
 
 Base preparatoria implementada; **no activada en la base de producción**. Room sigue en v3,

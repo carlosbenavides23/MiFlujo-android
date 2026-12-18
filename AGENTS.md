@@ -55,7 +55,7 @@ No reorganizar módulos ni introducir nuevas dependencias o migraciones sin bene
 
 Mantener una interfaz sencilla, legible y accesible para el usuario principal. Material 3 Expressive se contempla **de forma ligera**, no como rediseño global automático.
 
-La captura rápida en cápsula de **dos líneas** es una **propuesta pendiente**, no una función implementada:
+La captura rápida en cápsula ya funciona en `catalogPreview`. La siguiente descripción de **dos líneas** corresponde a la propuesta inicial para explorar la captura. La integración en producción sigue pendiente:
 
 - Primera línea: **un único control alternable** de ingreso/egreso (`+` / `−`), **un único control alternable** de moneda (C$ / US$) y monto.
 - Segunda línea: fecha compacta (`Hoy` cuando corresponda) con selector de calendario, y categoría contextual; subcategoría cuando aplique.
@@ -64,7 +64,7 @@ La captura rápida en cápsula de **dos líneas** es una **propuesta pendiente**
 - Al editar, preservar valores existentes; no sustituirlos por valores por defecto.
 - Probar persistencia, validaciones y prevención de envíos duplicados antes de entregar.
 
-Ver `docs/ui-design.md` para límites y preguntas abiertas. No tratar propuestas UX como requisitos ya aceptados para producción.
+Consultar el [plan experimental aprobado](docs/experimental-plan.md) antes de trabajar en categorías predeterminadas, comparaciones, metas o pagos. Para el estado de implementación ver [trabajo en curso](docs/work-in-progress.md). Las propuestas de `docs/ui-design.md` son antecedentes de diseño y no implican aprobación para producción.
 
 ## Flujo de trabajo vigente
 

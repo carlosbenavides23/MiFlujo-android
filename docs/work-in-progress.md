@@ -1,5 +1,12 @@
 # Trabajo en curso: `ux/quick-entry-polish`
 
+## Cierre documental — 18 de diciembre de 2026
+
+- [Plan experimental aprobado](experimental-plan.md) y [decisión 064](decisions.md). El siguiente hito es **consolidar la base experimental**. Esta revisión solo documenta decisiones.
+- Al cierre, HEAD local en `96de91b` ya contiene el pulido de diciembre. La referencia `origin/ux/quick-entry-polish` en `98ad037` añade una aclaración en `AGENTS.md` y contiene los 15 commits posteriores a `origin/dev`. El `dev` local diverge de `origin/dev` (2 propios y 16 pendientes). Volver a comprobar las referencias antes de decidir la integración.
+- Conservar el cambio local previo de rendimiento en `app/build.gradle.kts`. No se ha integrado ninguna rama ni resuelto el desfase de versión de release.
+- Los apartados siguientes registran sesiones anteriores. Para distinguir el formulario de producción de la captura experimental, consultar la [vista integrada del catálogo](customizable-categories.md#vista-integrada-del-catálogo).
+
 ## Cierre del pulido visual y UX — 2 de diciembre de 2026
 
 - Sesión finalizada por el usuario; cambios de Quick Entry preparados para commit
