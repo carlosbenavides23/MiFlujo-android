@@ -12,6 +12,7 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import com.carlos.miflujo.cataloglab.categoriesByRecentUsage
 import com.carlos.miflujo.data.cataloglab.CatalogLabSession
+import com.carlos.miflujo.data.movementcatalog.CATALOG_MOVEMENT_5_6
 import com.carlos.miflujo.data.movementcatalog.CatalogMovementDatabase
 import com.carlos.miflujo.domain.backup.BackupCategory
 import com.carlos.miflujo.domain.backup.CatalogBackup
@@ -85,8 +86,9 @@ internal class CatalogPreviewSave(private val scope: CoroutineScope) {
 internal class CatalogPreviewModel(application: Application) : AndroidViewModel(application) {
     private val database = Room.databaseBuilder(
         application, CatalogMovementDatabase::class.java, "catalog-preview.db",
-    ).addCallback(CatalogMovementDatabase.initializer).build()
-    private val session = CatalogLabSession.local(database)
+    ).addCallback(CatalogMovementDatabase.initializer).addMigrations(CATALOG_MOVEMENT_5_6).build()
+    private val session = CatalogLabSession.local(database, restrictLegacySelections = true)
+    private var defaultsInitialized = false
     val categories get() = session.categories
     val quickEntrySave = CatalogPreviewSave(viewModelScope)
     private var editedMovement: CatalogMovement? = null
@@ -97,6 +99,10 @@ internal class CatalogPreviewModel(application: Application) : AndroidViewModel(
         .combine(refreshes) { _, _ -> Unit }
         .map {
             val result = try {
+                if (!defaultsInitialized) {
+                    database.initializeDefaultCategories()
+                    defaultsInitialized = true
+                }
                 val catalog = session.snapshot()
                 val categoriesByUsage = withContext(Dispatchers.Default) { catalog.categoriesByRecentUsage() }
                 Result.success(CatalogPreviewSnapshot(catalog, categoriesByUsage))

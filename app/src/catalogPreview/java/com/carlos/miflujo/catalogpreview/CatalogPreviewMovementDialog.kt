@@ -12,6 +12,7 @@ import com.carlos.miflujo.cataloglab.visibleName
 import com.carlos.miflujo.cataloglab.withCategory
 import com.carlos.miflujo.domain.backup.BackupCategory
 import com.carlos.miflujo.domain.backup.BackupSubcategory
+import com.carlos.miflujo.domain.category.LegacyCategoryCatalog
 import com.carlos.miflujo.domain.model.CatalogMovement
 import com.carlos.miflujo.domain.model.CatalogMovementDraft
 import com.carlos.miflujo.domain.model.CatalogMovementSelection
@@ -77,7 +78,8 @@ internal fun CatalogPreviewMovementDialog(
             },
             categoryPicker = { expanded, motion, type, uuid, dismiss, select, create ->
                 CatalogCategoryPicker(
-                    categories.orEmpty(), type, uuid, allowUncategorized = true,
+                    categories.orEmpty().withoutLegacyCategories(),
+                    type, uuid, allowUncategorized = true,
                     onDismiss = dismiss, onSelect = select, onCreate = create,
                     expanded = expanded, motion = motion,
                 )
@@ -148,7 +150,7 @@ internal fun QuickEntryDraft.changeCatalogType(
         returningToOriginal -> category?.scope?.supports(type) == true
         // The editor creates an active BOTH category before the next snapshot arrives.
         category == null -> catalogCategoryCreatedInEditor && uuid != null
-        else -> !category.archived && category.scope.supports(type)
+        else -> category.uuid !in LegacyCategoryCatalog.categoryUuids && !category.archived && category.scope.supports(type)
     }
     return copy(
         type = type,
@@ -163,6 +165,9 @@ internal fun QuickEntryDraft.changeCatalogType(
 
 internal fun catalogCategoryLabel(uuid: String?, categories: Map<String, BackupCategory>?): String =
     if (uuid == null) "Sin categoría" else categories?.get(uuid)?.visibleName() ?: "Categoría seleccionada"
+
+internal fun List<BackupCategory>.withoutLegacyCategories(): List<BackupCategory> =
+    filterNot { it.uuid in LegacyCategoryCatalog.categoryUuids }
 
 internal fun QuickEntryDraft.selectCatalogCategory(uuid: String?, historical: QuickEntryDraft?): QuickEntryDraft =
     copy(

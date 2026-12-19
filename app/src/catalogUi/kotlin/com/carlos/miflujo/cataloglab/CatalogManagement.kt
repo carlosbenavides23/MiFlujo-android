@@ -24,6 +24,7 @@ internal fun CatalogManagement(
     refresh: suspend () -> Unit,
     loadError: String?,
     showHeader: Boolean = true,
+    hiddenCategoryUuids: Set<String> = emptySet(),
 ) {
     val scope = rememberCoroutineScope()
     var archived by rememberSaveable { mutableStateOf(false) }
@@ -57,7 +58,8 @@ internal fun CatalogManagement(
         editorOpen = true
     }
 
-    val categories = snapshot?.categories.orEmpty().filter { it.archived == archived }
+    val manageableCategories = snapshot?.categories.orEmpty().filterNot { it.uuid in hiddenCategoryUuids }
+    val categories = manageableCategories.filter { it.archived == archived }
 
     BackHandler { if (!busy) onBack() }
     LazyColumn(modifier.testTag("catalog-management"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +104,7 @@ internal fun CatalogManagement(
     }
 
     if (editorOpen && snapshot != null) {
-        val category = snapshot.categories.firstOrNull { it.uuid == editorId }
+        val category = manageableCategories.firstOrNull { it.uuid == editorId }
         val creating = editorId == null
         if (creating || category != null) {
             CatalogItemEditor(
@@ -127,7 +129,7 @@ internal fun CatalogManagement(
         }
     }
 
-    val archiveCategory = snapshot?.categories?.firstOrNull { it.uuid == archiveId }
+    val archiveCategory = manageableCategories.firstOrNull { it.uuid == archiveId }
     if (archiveCategory != null) {
         val restore = archiveCategory.archived
         AlertDialog(

@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.carlos.miflujo.data.category.CategoryDao
 import com.carlos.miflujo.data.category.toDomain
 import com.carlos.miflujo.domain.category.CategorySelection
+import com.carlos.miflujo.domain.category.LegacyCategoryCatalog
 import com.carlos.miflujo.domain.category.isCanonicalCatalogUuid
 import com.carlos.miflujo.domain.model.CatalogMovement
 import com.carlos.miflujo.domain.model.CatalogMovementDraft
@@ -21,10 +22,14 @@ internal class CatalogMovementRepository(
     private val movements: CatalogMovementDao,
     private val catalog: CategoryDao,
     private val newStatus: SyncStatus,
+    private val restrictLegacySelections: Boolean = false,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
-    constructor(database: CatalogMovementDatabase, nowMillis: () -> Long = System::currentTimeMillis) :
-        this(database, database.movements(), database.catalog(), SyncStatus.LOCAL_ONLY, nowMillis)
+    constructor(
+        database: CatalogMovementDatabase,
+        restrictLegacySelections: Boolean = false,
+        nowMillis: () -> Long = System::currentTimeMillis,
+    ) : this(database, database.movements(), database.catalog(), SyncStatus.LOCAL_ONLY, restrictLegacySelections, nowMillis)
 
     suspend fun find(uuid: String): CatalogMovement? = database.withTransaction {
         movements.find(uuid)?.snapshot()
@@ -83,6 +88,13 @@ internal class CatalogMovementRepository(
             requireNotNull(catalog.subcategory(it)) { "Unknown subcategory UUID" }.toDomain()
         }
         val selection = CategorySelection(category?.id, child?.id)
+        if (restrictLegacySelections && (category?.uuid in LegacyCategoryCatalog.categoryUuids ||
+                child?.uuid in LegacyCategoryCatalog.subcategoryUuids)) {
+            require(previous != null && previous.type == draft.type.name &&
+                previous.categoryId == selection.categoryId && previous.subcategoryId == selection.subcategoryId) {
+                "Legacy classification is only available for the original historical movement"
+            }
+        }
         val errors = selection.validate(draft.type, category, child,
             previous?.let { CategorySelection(it.categoryId, it.subcategoryId) },
             previous?.let { MovementType.valueOf(it.type) })

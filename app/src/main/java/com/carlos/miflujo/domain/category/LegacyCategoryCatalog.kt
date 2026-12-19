@@ -18,6 +18,9 @@ object LegacyCategoryCatalog {
         Subcategory(2, "4307fcb5-e7e5-3e01-afd3-3cbefc523e13", 2, "Luz", "electricity", sortOrder = 1),
         Subcategory(3, "f1b7ab2a-33aa-3912-969a-a45c9d4481f1", 2, "Internet", "internet", sortOrder = 2),
     )
+    val categoryUuids: Set<String> = categories.mapTo(mutableSetOf()) { it.uuid }
+    val subcategoryUuids: Set<String> = subcategories.mapTo(mutableSetOf()) { it.uuid }
+
     fun categoryId(value: MovementCategory): Long = when (value) {
         MovementCategory.GENERAL_INCOME -> 1
         MovementCategory.FIXED_COST -> 2

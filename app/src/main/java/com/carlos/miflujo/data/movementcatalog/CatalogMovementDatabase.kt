@@ -3,10 +3,13 @@ package com.carlos.miflujo.data.movementcatalog
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.Update
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.carlos.miflujo.data.category.CatalogInstallationEntity
 import com.carlos.miflujo.data.category.CategoryCatalogSchema
@@ -52,16 +55,36 @@ internal interface CatalogMovementDao {
     suspend fun update(movement: CatalogMovementEntity): Int
 }
 
+/** Records the completed initialization, including defaults omitted due to equivalence. */
+@Entity(tableName = "catalog_default_initializations")
+internal data class CatalogDefaultInitialization(@PrimaryKey val version: Int)
+
+@Dao
+internal interface CatalogDefaultInitializationDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM catalog_default_initializations WHERE version = :version)")
+    suspend fun completed(version: Int): Boolean
+
+    @Insert
+    suspend fun complete(initialization: CatalogDefaultInitialization)
+}
+
+internal val CATALOG_MOVEMENT_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `catalog_default_initializations` (`version` INTEGER NOT NULL, PRIMARY KEY(`version`))")
+    }
+}
+
 /** Candidate database for isolated experiments and migration tests. */
 @Database(
-    entities = [CatalogMovementEntity::class, CategoryEntity::class, SubcategoryEntity::class, CatalogInstallationEntity::class],
-    version = 5,
+    entities = [CatalogMovementEntity::class, CategoryEntity::class, SubcategoryEntity::class, CatalogInstallationEntity::class, CatalogDefaultInitialization::class],
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(SyncStatusConverters::class)
 internal abstract class CatalogMovementDatabase : RoomDatabase() {
     abstract fun catalog(): CategoryDao
     abstract fun movements(): CatalogMovementDao
+    abstract fun defaultInitializations(): CatalogDefaultInitializationDao
 
     companion object {
         val initializer = object : Callback() {

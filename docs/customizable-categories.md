@@ -817,8 +817,9 @@ y egresos. El movimiento sin categoría conserva una referencia nula y se le pue
 asignar una categoría al editar. El historial y la búsqueda muestran el nombre de
 la categoría o **Sin categoría**. El Reporte incluye esos movimientos en los
 totales y muestra los egresos sin clasificar en **Sin categoría**. Las categorías
-nuevas cuentan como **Otros** cuando el movimiento es un egreso. Las categorías de ámbito
-limitado de versiones anteriores mantienen su disponibilidad y su grupo original.
+nuevas cuentan como **Otros** cuando el movimiento es un egreso. Las categorías personales de
+ámbito limitado conservan su ámbito y su grupo original. Las fichas del catálogo heredado
+se conservan para las relaciones históricas, según la regla de la etapa 1.
 
 La instalación normal de prueba usa `com.carlos.miflujo.catalogpreview` y la
 base `catalog-preview.db`, creada desde cero con la Room candidata. La base
@@ -827,6 +828,37 @@ solo se usa para presentar las pantallas compartidas. El manifiesto retira el
 permiso de red, el inicializador de Firebase y la actividad de producción.
 La vista integrada omite respaldo, restauración, exportación PDF y Cloud Sync.
 `catalogLab` conserva sus recorridos de respaldo, PDF y Firebase Emulator.
+
+### Categorías predeterminadas en la vista integrada
+
+La etapa 1 implementa las ocho fichas ordinarias del [plan experimental](experimental-plan.md#categorías-predeterminadas)
+en `catalogPreview`. Antes de presentar la primera instantánea, inicializa las faltantes con
+UUID fijos, ámbito `BOTH`, grupo `OTHER`, iconos aprobados y color del tema. Reutiliza el
+repositorio y el editor del catálogo, incluido el archivo y la restauración ordinarios.
+
+La Room candidata `CatalogMovementDatabase` migra de v5 a v6 añadiendo únicamente la tabla
+`catalog_default_initializations`. Una fila con versión 1 confirma la aplicación completa,
+incluidas las omisiones. Dentro de una misma transacción se comprueba primero el UUID y luego
+la equivalencia de nombre entre fichas personales activas y archivadas, con normalización
+NFC, espacios y mayúsculas/minúsculas. Se conservan los acentos, nombres, orden, colores,
+revisiones, UUID y estado existentes. No se fusionan ni reasignan referencias. Si falla una
+inserción, la transacción revierte también el marcador y permite reintentar. El nombre sigue
+sin constituir una restricción general de unicidad.
+
+Las identidades de `LegacyCategoryCatalog` quedan fuera del selector y de la gestión ordinaria
+de `catalogPreview`, aunque se hayan renombrado. Se mantienen sus filas y las subcategorías
+históricas; el repositorio permite conservar la selección original al editar con el mismo
+tipo, y rechaza una nueva asignación heredada. Cambiar explícitamente de clasificación
+elimina la relación anterior. Historial, reportes y lecturas conservan el catálogo completo.
+
+`catalogLab` local admite la migración aditiva para conservar su compatibilidad con la candidata;
+continúa disponible para ensayos anteriores de restauración y sincronización. La activación de
+esta etapa corresponde a `catalogPreview`. La representación portable del marcador se decidirá
+al integrar respaldo y sincronización; la restauración futura debe poder distinguir un catálogo
+vacío intencionalmente de un formato anterior. La Room v3 y las reglas de producción siguen vigentes.
+
+El usuario aprobó la validación manual de la etapa 1 el 18 de diciembre de 2026.
+Los resultados automatizados y la limitación de Compose constan en el [seguimiento](work-in-progress.md#etapa-1--categorías-predeterminadas).
 
 ### Revisión en un dispositivo
 

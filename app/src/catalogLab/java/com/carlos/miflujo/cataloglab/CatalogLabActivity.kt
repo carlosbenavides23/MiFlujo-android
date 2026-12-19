@@ -16,6 +16,7 @@ import com.carlos.miflujo.data.cloud.catalog.EmulatorCatalogClient
 import com.carlos.miflujo.data.cloud.catalog.EmulatorMovementAccount
 import com.carlos.miflujo.data.cloud.catalog.awaitCatalogTask
 import com.carlos.miflujo.data.movementcatalog.CatalogMovementDatabase
+import com.carlos.miflujo.data.movementcatalog.CATALOG_MOVEMENT_5_6
 import com.carlos.miflujo.domain.model.CatalogMovement
 import com.carlos.miflujo.ui.theme.MiFlujoTheme
 import kotlinx.coroutines.NonCancellable
@@ -42,7 +43,7 @@ internal class CatalogLabModel(
     constructor(application: Application) : this(
         application,
         Room.databaseBuilder(application, CatalogMovementDatabase::class.java, "catalog-lab-local.db")
-            .addCallback(CatalogMovementDatabase.initializer).addMigrations(CATALOG_ICON_COLOR_4_5).build(),
+            .addCallback(CatalogMovementDatabase.initializer).addMigrations(CATALOG_ICON_COLOR_4_5, CATALOG_MOVEMENT_5_6).build(),
     )
     private val local = CatalogLabSession.local(database)
     private var client: EmulatorCatalogClient? = null
