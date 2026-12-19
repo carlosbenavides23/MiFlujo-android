@@ -1,7 +1,6 @@
 # Base de categorías personalizables
 
-Este documento registra la evolución del catálogo. Para la próxima etapa, aplicar el
-[plan aprobado de categorías predeterminadas](experimental-plan.md#categorías-predeterminadas).
+Este documento registra la evolución del catálogo. La [etapa de categorías predeterminadas](#categorías-predeterminadas-en-la-vista-integrada) ya está implementada en `catalogPreview` según el [plan aprobado](experimental-plan.md#categorías-predeterminadas).
 La disponibilidad de categorías heredadas descrita en las iteraciones anteriores refleja
 el comportamiento previo a esa etapa.
 
