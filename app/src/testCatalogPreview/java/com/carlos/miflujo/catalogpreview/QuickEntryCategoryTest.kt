@@ -1,8 +1,10 @@
 package com.carlos.miflujo.catalogpreview
 
 import com.carlos.miflujo.domain.backup.BackupCategory
+import com.carlos.miflujo.domain.backup.backup
 import com.carlos.miflujo.domain.category.CatalogRevision
 import com.carlos.miflujo.domain.category.CategoryScope
+import com.carlos.miflujo.domain.category.LegacyCategoryCatalog
 import com.carlos.miflujo.domain.category.ReportGroup
 import com.carlos.miflujo.domain.model.CatalogMovementSelection
 import com.carlos.miflujo.domain.model.MovementType.EXPENSE
@@ -13,6 +15,26 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class QuickEntryCategoryTest {
+    @Test
+    fun `legacy categories stay readable but do not enter the selector even after renaming`() {
+        val legacy = LegacyCategoryCatalog.categories.map {
+            it.edited(name = "Legado ${it.id}").backup(LegacyCategoryCatalog.seedRevision)
+        }
+        val ordinary = catalog(CategoryScope.BOTH).getValue(categoryUuid).copy(name = legacy.first().name)
+        val categories = legacy + ordinary
+        assertEquals(listOf(ordinary), categories.withoutLegacyCategories())
+
+        val historicalCategory = legacy.first()
+        val historical = original.copy(catalogCategoryUuid = historicalCategory.uuid)
+        val originalSelection = CatalogMovementSelection(historicalCategory.uuid)
+        val metadata = categories.associateBy { it.uuid }
+        assertEquals(historicalCategory.name, catalogCategoryLabel(historicalCategory.uuid, metadata))
+        val changed = historical.changeCatalogType(EXPENSE, historical, metadata, false)
+        assertEquals(CatalogMovementSelection(), changed.selectionForSave(originalSelection))
+        val returned = changed.changeCatalogType(INCOME, historical, metadata, false)
+        assertEquals(originalSelection, returned.selectionForSave(originalSelection))
+    }
+
     @Test
     fun `a restored category waits for its metadata and survives a compatible type change`() {
         val waiting = original.changeCatalogType(EXPENSE, original, null, false)

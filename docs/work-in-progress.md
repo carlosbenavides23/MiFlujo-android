@@ -1,10 +1,19 @@
-# Trabajo en curso: `ux/quick-entry-polish`
+# Trabajo en curso: base experimental (`dev`)
 
-## Cierre documental — 18 de diciembre de 2026
+## Etapa 0 — Base experimental consolidada
 
-- [Plan experimental aprobado](experimental-plan.md) y [decisión 064](decisions.md). El siguiente hito es **consolidar la base experimental**. Esta revisión solo documenta decisiones.
-- Al cierre, HEAD local en `96de91b` ya contiene el pulido de diciembre. La referencia `origin/ux/quick-entry-polish` en `98ad037` añade una aclaración en `AGENTS.md` y contiene los 15 commits posteriores a `origin/dev`. El `dev` local diverge de `origin/dev` (2 propios y 16 pendientes). Volver a comprobar las referencias antes de decidir la integración.
-- Conservar el cambio local previo de rendimiento en `app/build.gradle.kts`. No se ha integrado ninguna rama ni resuelto el desfase de versión de release.
+- El 18 de diciembre de 2026 se consolidó `dev` en `42bdcab`, base de `ux/quick-entry-polish` y del [plan experimental aprobado](experimental-plan.md) ([decisión 064](decisions.md)). `origin/dev` se avanzó por fast-forward; el `dev` anterior se conserva en `backup/dev-pre-consolidation` (`aef8532`). Se conservaron todas las ramas y `main`.
+- `:app:assembleCatalogPreview` finalizó correctamente y el APK se actualizó con `adb install -r` en el POCO X7 Pro. El usuario confirmó la validación manual de la base experimental y el cierre de la etapa 0. No se midieron benchmarks ni se ejecutaron suites de pruebas en ese cierre.
+- El cambio local de rendimiento en `app/build.gradle.kts` se conserva. El ajuste de versión queda diferido a una futura release.
+
+## Etapa 1 — Categorías predeterminadas
+
+- Rama `feature/default-categories`, creada desde `dev` en `42bdcab`. La implementación experimental se describe en [categorías predeterminadas en la vista integrada](customizable-categories.md#categorías-predeterminadas-en-la-vista-integrada).
+- Se reutilizan las fichas ordinarias del catálogo. La candidata Room v6 añade un marcador versionado para la inicialización de `catalogPreview`; las fichas históricas conservan sus referencias y se excluyen de nuevas selecciones por UUID. No cambia la Room v3 de producción ni se implementa la portabilidad del marcador mediante backup o Cloud Sync.
+- Verificación focalizada: `QuickEntryCategoryTest` (13 pruebas unitarias, sin fallos), `DefaultCategoriesRoomTest` (4 pruebas Android) y dos casos de `CatalogMovementMigrationTest` (compatibilidad desde v4 y equivalencia de esquema limpio y migrado). Los seis casos instrumentados pasaron en `com.carlos.miflujo.catalogpreview.uitest` en el POCO X7 Pro. Incluyen la migración v5→v6, inicialización repetida y concurrente, rollback y reintento, equivalencia de nombres, edición, archivo y referencias históricas.
+- Un intento adicional de prueba Compose quedó bloqueado antes de probar la interfaz por `NoSuchMethodException: android.hardware.input.InputManager.getInstance` de Espresso. La exclusión por UUID se comprobó con una prueba unitaria sobre el filtro real. La limitación automatizada sigue registrada.
+- `:app:assembleCatalogPreview` finalizó con `BUILD SUCCESSFUL`. El APK normal (`com.carlos.miflujo.catalogpreview`) se actualizó en el POCO mediante `adb install -r` (`Success`), conservando el almacenamiento previo. La migración se verificó con fixtures aislados.
+- **Validación manual aprobada por el usuario el 18 de diciembre de 2026.** Etapa 1 cerrada y autorizada su integración en `dev`. Comparaciones mensuales queda pendiente de autorización para iniciar.
 - Los apartados siguientes registran sesiones anteriores. Para distinguir el formulario de producción de la captura experimental, consultar la [vista integrada del catálogo](customizable-categories.md#vista-integrada-del-catálogo).
 
 ## Cierre del pulido visual y UX — 2 de diciembre de 2026

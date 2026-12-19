@@ -165,7 +165,7 @@ class CatalogMovementMigrationTest {
                 target().useRoom { fresh ->
                     val upgraded = migrated.openHelper.writableDatabase
                     val clean = fresh.openHelper.writableDatabase
-                    val tables = listOf("movements", "categories", "subcategories", "catalog_installation")
+                    val tables = listOf("movements", "categories", "subcategories", "catalog_installation", "catalog_default_initializations")
                     for (table in tables) {
                         assertEquals(query(clean, "PRAGMA table_info($table)"), query(upgraded, "PRAGMA table_info($table)"))
                         fun keys(db: SupportSQLiteDatabase) = query(db, "PRAGMA foreign_key_list($table)")
@@ -410,7 +410,7 @@ class CatalogMovementMigrationTest {
         val builder = if (name == null) Room.inMemoryDatabaseBuilder(context, CatalogMovementDatabase::class.java)
         else Room.databaseBuilder(context, CatalogMovementDatabase::class.java, name)
         return builder.addCallback(CatalogMovementDatabase.initializer)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, CATALOG_MOVEMENT_MIGRATION_3_4, CATALOG_ICON_COLOR_4_5).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, CATALOG_MOVEMENT_MIGRATION_3_4, CATALOG_ICON_COLOR_4_5, CATALOG_MOVEMENT_5_6).build()
     }
 
     private fun query(db: SupportSQLiteDatabase, sql: String): List<List<String?>> = db.query(sql).use { cursor ->

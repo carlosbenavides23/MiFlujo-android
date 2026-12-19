@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.carlos.miflujo.cataloglab.CatalogManagement
 import com.carlos.miflujo.domain.backup.BackupMovement
 import com.carlos.miflujo.domain.category.ReportGroup
+import com.carlos.miflujo.domain.category.LegacyCategoryCatalog
 import com.carlos.miflujo.domain.model.CatalogMovement
 import com.carlos.miflujo.domain.model.Movement
 import com.carlos.miflujo.domain.model.MovementCategory
@@ -141,6 +142,7 @@ internal fun CatalogPreviewApp(model: CatalogPreviewModel) {
                     refresh = model::refresh,
                     loadError = "No se pudo leer el catálogo.".takeIf { result?.isFailure == true },
                     showHeader = false,
+                    hiddenCategoryUuids = LegacyCategoryCatalog.categoryUuids,
                 )
             } else CatalogSettingsScreen({ showCatalog = true }, modifier)
         },

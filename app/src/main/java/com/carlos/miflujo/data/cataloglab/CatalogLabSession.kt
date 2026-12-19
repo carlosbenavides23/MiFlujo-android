@@ -71,10 +71,10 @@ internal class CatalogLabSession private constructor(
         private const val EXAMPLE_CATEGORY = "290d8ee5-4c5e-4d26-9c8d-70879c88e26a"
         private const val EXAMPLE_SUBCATEGORY = "f4f8894d-518d-48c3-a2c5-3bed1069dc50"
 
-        fun local(database: CatalogMovementDatabase): CatalogLabSession {
+        fun local(database: CatalogMovementDatabase, restrictLegacySelections: Boolean = false): CatalogLabSession {
             val store = CatalogMovementBackupStore(database)
             return CatalogLabSession(
-                CatalogMovementRepository(database), RoomCategoryRepository(database, database.catalog()),
+                CatalogMovementRepository(database, restrictLegacySelections), RoomCategoryRepository(database, database.catalog()),
                 store::snapshot, store, null,
             )
         }
